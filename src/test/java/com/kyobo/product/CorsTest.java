@@ -12,11 +12,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
 
 // 11_04: 허용한 화면 주소(Origin)에만 Access-Control-Allow-Origin을 붙여 준다
-@SpringBootTest(properties = "app.cors.allowed-origins=https://d111.cloudfront.net")
+// 12_02: PR 미리 보기 주소는 번호가 매번 달라 * 로 받는다
+@SpringBootTest(properties = "app.cors.allowed-origins=https://my-review.netlify.app,https://deploy-preview-*--my-review.netlify.app")
 @AutoConfigureMockMvc
 class CorsTest {
 
-	static final String ALLOWED = "https://d111.cloudfront.net";
+	static final String ALLOWED = "https://my-review.netlify.app";
 
 	@Autowired
 	MockMvc mvc;
@@ -48,5 +49,19 @@ class CorsTest {
 	void Origin이_없는_요청_curl은_그대로_답한다() throws Exception {
 		mvc.perform(get("/product/2/rating"))
 				.andExpect(status().isOk());
+	}
+
+	@Test
+	void PR_미리_보기_주소도_허용한다() throws Exception {
+		String preview = "https://deploy-preview-12--my-review.netlify.app";
+		mvc.perform(get("/product/2/rating").header("Origin", preview))
+				.andExpect(status().isOk())
+				.andExpect(header().string("Access-Control-Allow-Origin", preview));
+	}
+
+	@Test
+	void 남의_사이트의_미리_보기_주소는_403() throws Exception {
+		mvc.perform(get("/product/2/rating").header("Origin", "https://deploy-preview-12--other-site.netlify.app"))
+				.andExpect(status().isForbidden());
 	}
 }
