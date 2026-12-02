@@ -4,3 +4,6 @@
 build
 app.env
 frontend
+.env
+.env.*
+app.env.*
