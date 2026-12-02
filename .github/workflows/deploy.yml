@@ -46,3 +46,26 @@ jobs:
             ${{ env.IMAGE }}:main
             ${{ env.IMAGE }}:${{ github.sha }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+
+  server:
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      packages: read
+    steps:
+      - name: Deploy commit image over SSH
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          workdir=$(mktemp -d)
+          trap 'rm -rf -- "$workdir"' EXIT
+          umask 077
+          printf '%s\n' "$SSH_KEY" > "$workdir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$workdir/known_hosts"
+          printf '%s\n' "$GHCR_TOKEN" | ssh -T \
+            -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$workdir/known_hosts" \
+            -i "$workdir/key" ubuntu@kimam.duckdns.org "deploy $GITHUB_SHA $GITHUB_ACTOR"
